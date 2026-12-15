@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "project": "Wulfperl",
+  "upstream": {
+    "repository": "https://github.com/MikageSawatari/mimageviewer.git",
+    "baseline_commit": "2d784d462da04ac8b5a83b92449af98a92e31a1e",
+    "baseline_tag": "v5.11.0",
+    "rossi_checkout_commit": "b3c94aaa5bc6acd62129323206cbde01d631af33",
+    "rossi_checkout_note": "Rossi venire 检出中的 cherry-pick 版本，迁移范围内文件与来源基线一致"
+  },
+  "entries": [
+    {
+      "id": "local-adjust-core",
+      "source_path": "crates/local-adjust-core",
+      "destination_path": "crates/local-adjust-core",
+      "classification": "direct_crate_copy",
+      "license": "MIT",
+      "local_patches": [],
+      "verification": [
+        "cargo test -p local-adjust-core",
+        "cargo metadata --no-deps"
+      ]
+    },
+    {
+      "id": "unrar-patched",
+      "source_path": "crates/unrar-patched",
+      "destination_path": "crates/unrar-patched",
+      "classification": "patched_crate_copy",
+      "license": "MIT OR Apache-2.0",
+      "local_patches": [
+        "PATCHES.md",
+        "移除上游独立 workspace 标记以纳入 Wulfperl workspace",
+        "将依赖外部 data/version.rar 的文档示例设为 no_run，保留编译验证且避免运行时缺夹具失败"
+      ],
+      "verification": [
+        "cargo check -p unrar",
+        "cargo metadata --no-deps"
+      ]
+    }
+  ],
+  "history_filter": {
+    "method": "git-filter-repo path filter",
+    "paths": [
+      "crates/local-adjust-core",
+      "crates/unrar-patched"
+    ],
+    "retained_commit_count": 137,
+    "mapping_file": "UPSTREAM_HISTORY_MAP.tsv",
+    "note": "Wulfperl Git history retains only commits affecting selected crate paths. The source baseline commit may map to no standalone commit when it only changes excluded files; the selected crate tree is byte-identical to the latest retained source commit before that baseline."
+  }
+}

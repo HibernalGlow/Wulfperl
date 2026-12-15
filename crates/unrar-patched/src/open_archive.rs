@@ -271,7 +271,7 @@ impl<Mode: OpenMode> OpenArchive<Mode, CursorBeforeHeader> {
     ///
     /// Basic usage:
     ///
-    /// ```
+    /// ```no_run
     /// let archive = unrar::Archive::new("data/version.rar").open_for_listing().unwrap().read_header();
     /// assert!(archive.as_ref().is_ok_and(Option::is_some));
     /// let archive = archive.unwrap().unwrap();
