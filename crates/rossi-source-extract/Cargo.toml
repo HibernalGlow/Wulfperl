@@ -12,6 +12,9 @@ quote = "1"
 serde_json = "1"
 syn = { version = "2", features = ["full", "visit-mut"] }
 
+[dev-dependencies]
+tempfile = "3"
+
 [[bin]]
 name = "wulfperl-extract"
 path = "src/main.rs"

@@ -44,6 +44,7 @@
       "classification": "Rossi_source_selection_and_compatibility_generator",
       "upstream_baseline_commit": "2d784d462da04ac8b5a83b92449af98a92e31a1e",
       "generated_source_count": 15,
+      "direct_source_count": 2,
       "local_patches": [
         "Rossi visibility adapters and explicitly omitted unsupported methods are manifest-driven",
         "Generated files are checked in so consumer builds do not need the full upstream checkout"

@@ -1,0 +1,4 @@
+[
+  {"id":"auto_aspect","upstream":"src/auto_aspect.rs","baseline_commit":"2d784d462da04ac8b5a83b92449af98a92e31a1e","method":"whole_file_snapshot"},
+  {"id":"filename_sort","upstream":"src/filename_sort.rs","baseline_commit":"2d784d462da04ac8b5a83b92449af98a92e31a1e","method":"whole_file_snapshot"}
+]

@@ -154,6 +154,43 @@ pub fn extract_manifest(
     Ok(outputs)
 }
 
+/// Copy reviewed baseline snapshots into a consumer build's generated source directory.
+pub fn copy_baseline_sources(output_dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let manifest: Vec<Value> =
+        serde_json::from_str(include_str!("../manifest/rossi-upstream-sources.json"))
+            .map_err(|e| e.to_string())?;
+    let direct: Vec<Value> =
+        serde_json::from_str(include_str!("../manifest/rossi-direct-sources.json"))
+            .map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(output_dir).map_err(|e| e.to_string())?;
+    let mut outputs = Vec::new();
+    for entry in manifest {
+        let id = entry["id"].as_str().ok_or("缺少选择项 id")?;
+        outputs.push(copy_snapshot(
+            &root.join("generated").join(format!("{id}.rs")),
+            &output_dir.join(format!("{id}.rs")),
+        )?);
+    }
+    for entry in direct {
+        let id = entry["id"].as_str().ok_or("缺少直接源码 id")?;
+        outputs.push(copy_snapshot(
+            &root.join("direct").join(format!("{id}.rs")),
+            &output_dir.join(format!("{id}.rs")),
+        )?);
+    }
+    Ok(outputs)
+}
+
+fn copy_snapshot(source: &Path, destination: &Path) -> Result<PathBuf, String> {
+    let bytes = std::fs::read(source).map_err(|e| format!("{}: {e}", source.display()))?;
+    if bytes.is_empty() {
+        return Err(format!("empty source snapshot: {}", source.display()));
+    }
+    std::fs::write(destination, bytes).map_err(|e| e.to_string())?;
+    Ok(destination.to_path_buf())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,6 +240,17 @@ mod tests {
             assert!(generated.contains(spec["upstream"].as_str().unwrap()));
             syn::parse_file(&generated)
                 .unwrap_or_else(|e| panic!("generated output {id} is invalid Rust: {e}"));
+        }
+    }
+
+    #[test]
+    fn baseline_snapshot_export_is_complete_and_independent() {
+        let output = tempfile::tempdir().unwrap();
+        let copied = copy_baseline_sources(output.path()).unwrap();
+        assert_eq!(copied.len(), 17);
+        for path in copied {
+            assert!(path.is_file());
+            assert!(!std::fs::read(path).unwrap().is_empty());
         }
     }
 }

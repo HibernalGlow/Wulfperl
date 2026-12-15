@@ -19,7 +19,8 @@ Wulfperl 是 Rossi 使用的框架无关 Rust 核心分发仓库。
 ## Rossi 纯逻辑源码选择
 
 `crates/rossi-source-extract` 保存 Rossi 的 AST 选择器、命令行生成器和 15 项选择清单。
-`generated/` 保存以来源基准 commit 生成的 Rossi 兼容源码切片，可供无 mImageViewer 检出的 Rossi 构建使用。
+`generated/` 保存以来源基准 commit 生成的 Rossi 兼容源码切片，`direct/` 保存两项完整纯逻辑模块，
+可供无 mImageViewer 检出的 Rossi 构建使用。消费端 build script 调用 `copy_baseline_sources` 导出这 17 个源码文件。
 上游同步时提供一个 mImageViewer 源码目录重新生成：
 
 ```bash
