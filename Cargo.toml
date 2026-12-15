@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/local-adjust-core",
     "crates/unrar-patched",
+    "crates/rossi-source-extract",
 ]
 
 [workspace.package]
