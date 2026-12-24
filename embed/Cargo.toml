@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+members = [
+    "vendor/nsh-platform-gpui",
+    "skwir-nsh-host",
+    "skwir-macos-view",
+]
+
+[patch.crates-io]
+xdg-mime = { path = "../vendor/skwir/vendor/xdg-mime" }
+syntect = { path = "../vendor/skwir/vendor/syntect" }
+two-face = { path = "../vendor/skwir/vendor/two-face" }
+jpeg-decoder = { path = "../vendor/skwir/vendor/jpeg-decoder" }
+async-process = { git = "https://github.com/zed-industries/async-process.git", rev = "0b6d6713570af61806e1e5cb40e0f757cb93fd9d" }
+async-task = { git = "https://github.com/zed-industries/async-task.git", rev = "015845a19fc31752c02367567d3b8900a406f9da" }
+oo7 = { git = "https://github.com/zed-industries/oo7", rev = "731c1215edb6905876c6137ab300428c7b8d7c13" }

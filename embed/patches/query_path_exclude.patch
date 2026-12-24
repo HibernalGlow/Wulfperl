@@ -1,0 +1,252 @@
+--- a/crates/plugins/query/src/lang.rs
++++ b/crates/plugins/query/src/lang.rs
+@@ -8,7 +8,7 @@
+ //! or_expr := and_expr ("OR" and_expr)*
+ //! and_expr:= unary+
+ //! unary   := "NOT" unary | "-" unary | "(" or_expr ")" | term
+-//! term    := word | "name:" pat | "ext:" list | "type:" kind | "mime:" glob
++//! term    := word | "name:" pat | "path:" pat | "ext:" list | "type:" kind | "mime:" glob
+ //!          | "kind:" kinds | "size" cmp | "modified" cmp | "created" cmp | "accessed" cmp
+ //!          | "taken" cmp
+ //!          | "tag:" word | "tag:*" (any tag) | "comment:" text | "rating" cmp
+@@ -201,6 +201,17 @@
+     fn matches(&self, c: &Candidate<'_>) -> bool {
+         self.matcher.finds(&c.named) || c.shown.as_ref().is_some_and(|s| self.matcher.finds(s))
+     }
++
++    fn matches_path(&self, path: &Path) -> bool {
++        let text = path.to_string_lossy();
++        let normalized: std::borrow::Cow<'_, str> = if cfg!(windows) {
++            std::borrow::Cow::Owned(text.replace('\\', "/"))
++        } else {
++            text
++        };
++        let name = Name::new(OsStr::new(normalized.as_ref()));
++        self.matcher.finds(&name)
++    }
+ }
+ 
+ /// Text or a regex to find in a file, compiled once when the query is parsed.
+@@ -266,6 +277,7 @@
+ #[derive(Clone, Debug)]
+ pub enum Term {
+     Name(NamePat),
++    Path(NamePat),
+     Ext(Vec<String>),
+     Type(KindSel),
+     Mime(GlobMatcher, String),
+@@ -398,8 +410,8 @@
+ 
+ /// The keys a word can start with. Only these open a quote after their
+ /// colon; any other word with a colon (`http://x`, `a:'b`) is a name.
+-const KEYS: [&str; 23] = [
+-    "name", "ext", "type", "mime", "kind", "tag", "comment", "rating", "content", "size",
++const KEYS: [&str; 24] = [
++    "name", "path", "ext", "type", "mime", "kind", "tag", "comment", "rating", "content", "size",
+     "modified", "created", "accessed", "taken", "in", "depth", "hidden", "excluded", "case",
+     "near", "inside", "about", "like",
+ ];
+@@ -924,6 +936,7 @@
+         }
+         match key {
+             "name" => Ok(Term::Name(NamePat::new(v, cs))),
++            "path" => Ok(Term::Path(NamePat::new(v, cs))),
+             "ext" => {
+                 let exts: Vec<String> = v
+                     .split(',')
+@@ -1578,6 +1591,7 @@
+     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+         match self {
+             Term::Name(p) => write!(f, "name:{}", quote(&p.text)),
++            Term::Path(p) => write!(f, "path:{}", quote(&p.text)),
+             Term::Ext(e) => write!(f, "ext:{}", quote(&e.join(","))),
+             Term::Type(KindSel::File) => f.write_str("type:file"),
+             Term::Type(KindSel::Dir) => f.write_str("type:dir"),
+@@ -2271,6 +2285,7 @@
+     pub fn eval(&self, c: &Candidate<'_>, content: bool) -> Verdict {
+         match self {
+             Term::Name(p) => yes_no(p.matches(c)),
++            Term::Path(p) => yes_no(p.matches_path(c.path)),
+             Term::Ext(exts) => {
+                 yes_no(ext_of(c.lowered()).is_some_and(|e| exts.iter().any(|x| x == e)))
+             }
+@@ -3257,6 +3272,61 @@
+     }
+ 
+     #[test]
++    fn path_terms_match_exclude_and_round_trip() {
++        let deep = Candidate::new(
++            OsStr::new("old.txt"),
++            EntryKind::File,
++            Path::new("/vault/docs/deep/old.txt"),
++            None,
++        );
++        let top = Candidate::new(
++            OsStr::new("notes.txt"),
++            EntryKind::File,
++            Path::new("/vault/docs/notes.txt"),
++            None,
++        );
++        let eval = |expr: &str, c: &Candidate<'_>| q(expr).expr.unwrap().eval(c, false);
++        assert_eq!(eval("path:deep", &deep), Verdict::Yes);
++        assert_eq!(eval("path:deep", &top), Verdict::No);
++        assert_eq!(eval("-path:deep", &deep), Verdict::No);
++        assert_eq!(eval("-path:deep", &top), Verdict::Yes);
++        assert_eq!(eval("NOT path:docs/deep", &deep), Verdict::No);
++        assert_eq!(eval("path:*/deep/*", &deep), Verdict::Yes);
++        assert_eq!(eval("path:DEEP case:sensitive", &deep), Verdict::No);
++        assert_eq!(eval("path:deep case:sensitive", &deep), Verdict::Yes);
++
++        let spaced = Candidate::new(
++            OsStr::new("a.jpg"),
++            EntryKind::File,
++            Path::new("/vault/two words/a.jpg"),
++            None,
++        );
++        assert_eq!(eval("path:\"two words\"", &spaced), Verdict::Yes);
++        assert_eq!(eval("-path:\"two words\"", &spaced), Verdict::No);
++
++        let m = md(10, now(), &["draft"]);
++        let tagged = Candidate::new(
++            OsStr::new("notes.txt"),
++            EntryKind::File,
++            Path::new("/vault/docs/notes.txt"),
++            Some(&m),
++        );
++        assert_eq!(eval("-(tag:draft OR path:deep)", &tagged), Verdict::No);
++        assert_eq!(eval("-(tag:final OR path:deep)", &tagged), Verdict::Yes);
++
++        for s in [
++            "path:deep",
++            "NOT path:backup",
++            "path:\"two words\"",
++            "path:*/archive/*",
++        ] {
++            let printed = q(s).to_string();
++            assert_eq!(q(&printed).to_string(), printed, "{s}");
++        }
++        assert_eq!(q("-path:backup").to_string(), "NOT path:backup");
++    }
++
++    #[test]
+     fn negation_applies_to_groups() {
+         let p = q("-(a OR b)");
+         let Some(Expr::Not(inner)) = &p.expr else {
+--- a/crates/plugins/query/src/assist.rs
++++ b/crates/plugins/query/src/assist.rs
+@@ -43,7 +43,7 @@
+ 
+ /// Every key the parser knows, in the order they are offered: what is
+ /// asked most first.
+-static KEYS: [KeyInfo; 21] = [
++static KEYS: [KeyInfo; 22] = [
+     key(
+         "kind",
+         || {
+@@ -142,6 +142,18 @@
+         },
+         "search",
+         || Words::as_written("*.pdf, report-??"),
++        false,
++    ),
++    key(
++        "path",
++        || {
++            words!(
++                query_key_path = "In a path",
++                note = "What the key path: of a search tests: words or globs in a file's path."
++            )
++        },
++        "folder",
++        || Words::as_written("archive, */draft/*"),
+         false,
+     ),
+     key(
+@@ -2033,6 +2045,22 @@
+     }
+ 
+     #[test]
++    fn path_key_completes_and_tokenizes() {
++        let c = complete("pa", 2, &[]);
++        assert_eq!(texts(&c), ["path:"]);
++        let spans = tokens("-path:draft");
++        assert_eq!(
++            kinds(&spans),
++            vec![
++                (0..1, SpanKind::Operator),
++                (1..6, SpanKind::Key),
++                (6..11, SpanKind::Value),
++            ]
++        );
++        assert_eq!(spans[1].facet.as_deref(), Some("path"));
++    }
++
++    #[test]
+     fn keys_complete_from_a_word() {
+         let c = complete("ki", 2, &[]);
+         assert_eq!(c.range, 0..2);
+--- a/crates/plugins/query/src/lens.rs
++++ b/crates/plugins/query/src/lens.rs
+@@ -40,7 +40,7 @@
+ fn reads_metadata(t: &Term) -> bool {
+     !matches!(
+         t,
+-        Term::Name(_) | Term::Ext(_) | Term::Type(_) | Term::Mime(..) | Term::Kind(_)
++        Term::Name(_) | Term::Path(_) | Term::Ext(_) | Term::Type(_) | Term::Mime(..) | Term::Kind(_)
+     )
+ }
+ 
+--- a/crates/plugins/query/src/lib.rs
++++ b/crates/plugins/query/src/lib.rs
+@@ -1836,6 +1836,51 @@
+     }
+ 
+     #[test]
++    fn path_terms_match_and_exclude_subtrees() {
++        use skwir_core::entry::{Entry, Provenance, Value, keys};
++        use skwir_core::metadata::MetadataProvider;
++
++        struct DraftNotes;
++        impl MetadataProvider for DraftNotes {
++            fn id(&self) -> &'static str {
++                "draft-notes"
++            }
++            fn fill(&self, _: &Path, entries: &mut [Entry]) {
++                for e in entries {
++                    if e.name_str() == "notes.txt" {
++                        e.metadata.set(
++                            keys::TAGS,
++                            Value::List(vec![Value::Text("draft".into())]),
++                            Provenance::User,
++                        );
++                    }
++                }
++            }
++        }
++
++        let tmp = tempfile::tempdir().unwrap();
++        let root = tmp.path().join("t");
++        std::fs::create_dir(&root).unwrap();
++        tree(&root);
++        let app = App::new(AppConfig::ephemeral(tmp.path())).unwrap();
++        app.metadata.register("draft-notes", Arc::new(DraftNotes));
++        app.plugins.add(Arc::new(QueryPlugin::default()), &app);
++
++        assert_eq!(
++            run(&app, "path:deep type:file", &root),
++            set(&["docs/deep/old.txt", "docs/deep/deeper/bottom.md"])
++        );
++        assert_eq!(
++            run(&app, "type:file -path:deep -path:pics", &root),
++            set(&["docs/report.pdf", "docs/notes.txt", "binary.dat"])
++        );
++        assert_eq!(
++            run(&app, "type:file path:docs -path:deep -tag:draft", &root),
++            set(&["docs/report.pdf"])
++        );
++    }
++
++    #[test]
+     fn queries_over_a_tree() {
+         let tmp = tempfile::tempdir().unwrap();
+         let root = tmp.path().join("t");

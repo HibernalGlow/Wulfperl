@@ -1,0 +1,24 @@
+[package]
+name = "skwir-macos-view"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "venire_skwir_view"
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow = "1"
+crossbeam-channel = "0.5"
+gpui = { path = "../../vendor/skwir/vendor/zed/crates/gpui" }
+gpui_platform = { path = "../../vendor/skwir/vendor/zed/crates/gpui_platform", features = ["font-kit", "runtime_shaders"] }
+raw-window-handle = "0.6"
+serde_json = "1"
+skwir = { path = "../../vendor/skwir/crates/skwir" }
+skwir-core = { path = "../../vendor/skwir/crates/core" }
+skwir-platform = { path = "../../vendor/skwir/crates/platform" }
+skwir-ui = { path = "../../vendor/skwir/crates/ui" }
+toml = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
