@@ -1,5 +1,7 @@
 [workspace]
 resolver = "3"
+# Skwir 与桌面同窗宿主维护自己的 GPUI、插件和锁文件，根工作区只构建可分发的核心。
+exclude = ["vendor/skwir", "embed"]
 members = [
     "crates/local-adjust-core",
     "crates/unrar-patched",

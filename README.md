@@ -1,6 +1,6 @@
 # Wulfperl
 
-Wulfperl 是 Rossi 使用的框架无关 Rust 核心分发仓库。
+Wulfperl 的根工作区分发 Rossi 使用的框架无关 Rust 核心。桌面文件管理器 Skwir 在仓库内单独维护。
 
 当前内容来自 mImageViewer 的精选 Rust crate，首批包含：
 
@@ -32,7 +32,24 @@ cargo run -p rossi-source-extract --bin wulfperl-extract -- \
 
 生成器会在符号缺失、重复或兼容适配失效时失败关闭。Wulfperl checkout 的测试验证清单与 15 个已生成 Rust 文件，无需检出 mImageViewer。
 
-## 验证
+## 桌面文件管理器 Skwir
+
+`vendor/skwir` 是保留上游历史的完整 Git 子模块，基线为 v0.10.0。上面的 mImageViewer 路径过滤规则只适用于原来的核心提取。Skwir 自有 Cargo 工作区、锁文件和带补丁的 GPUI，根工作区排除该目录。只测试核心时可跳过初始化。
+
+为避免 Rossi 通过 Cargo Git 依赖获取 Wulfperl 时连带下载桌面源码，`.gitmodules` 对 Skwir 设定了 `update = none`。桌面开发者从新检出的 Wulfperl 根目录显式初始化。已有本地开发分支时先检查改动，不在开发中的子模块上执行更新。
+
+```bash
+git submodule update --init --checkout -- vendor/skwir
+git -C vendor/skwir status --short --branch
+cargo check --manifest-path vendor/skwir/Cargo.toml --locked \
+  -p skwir -p skwir-ui --features gpui_platform/runtime_shaders
+```
+
+桌面检查需要 Rust 1.97 或更高版本。macOS 使用运行时编译 Metal 着色器。独立入口在 `crates/skwir`，完整工作区视图在 `crates/ui`，路径均相对于子模块。后续内嵌适配应共享该视图，宿主管理窗口和退出。当前未接入 Venire。
+
+子模块开发使用本地 `venire` 分支。新检出默认停在主仓固定的提交，首次开发可在该提交上运行 `git -C vendor/skwir switch -c venire`。当前远端指向公开上游。发布自有修改时，先将子仓提交发布到可访问的 fork，再同步 `.gitmodules` 的地址、远端分支与主仓指针。不要让主仓引用仅本地可见的提交。
+
+## 核心验证
 
 ```bash
 cargo metadata --no-deps

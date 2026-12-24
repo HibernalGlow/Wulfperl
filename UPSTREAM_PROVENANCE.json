@@ -55,6 +55,28 @@
       ]
     }
   ],
+  "desktop_submodules": [
+    {
+      "id": "skwir",
+      "repository": "https://github.com/skwir-org/skwir.git",
+      "baseline_tag": "v0.10.0",
+      "baseline_commit": "99c78599e57ee0db323910857eb208cd2cb86339",
+      "source_path": ".",
+      "destination_path": "vendor/skwir",
+      "classification": "git_submodule",
+      "license": "Apache-2.0",
+      "local_patches": [
+        "embed/patches/tagspaces_rating.patch (Skwir v0.11.0 82bc1a359ce3c3c2abcaf068fa203c01af733bab: TagSpaces top-level rating 1-5 / 0.5-step + tsi.json meta.tags)",
+        "embed/patches/search_tab_preserve.patch (Skwir v0.11.0 82bc1a359ce3c3c2abcaf068fa203c01af733bab: keep hidden search tabs awake so closing newly opened tabs does not reset search)",
+        "embed/patches/query_path_exclude.patch (Skwir v0.11.0 82bc1a359ce3c3c2abcaf068fa203c01af733bab: path: / -path: / NOT path: path keyword matching and exclusion with autocomplete and syntax highlighting)",
+        "embed/patches/query_presets.patch (Skwir v0.11.0 82bc1a359ce3c3c2abcaf068fa203c01af733bab: folder-agnostic saved search presets applicable to any current folder via sidebar, context menu, or command)"
+      ],
+      "verification": [
+        "git submodule status -- vendor/skwir",
+        "cargo check --manifest-path vendor/skwir/Cargo.toml --locked -p skwir -p skwir-ui --features gpui_platform/runtime_shaders"
+      ]
+    }
+  ],
   "history_filter": {
     "method": "git-filter-repo path filter",
     "paths": [

@@ -1,0 +1,4 @@
+[submodule "vendor/skwir"]
+	path = vendor/skwir
+	url = https://github.com/skwir-org/skwir.git
+	update = none
