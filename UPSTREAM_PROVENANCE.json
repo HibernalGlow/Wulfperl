@@ -59,6 +59,9 @@
     {
       "id": "skwir",
       "repository": "https://github.com/skwir-org/skwir.git",
+      "fork_repository": "https://github.com/HibernalGlow/skwir.git",
+      "fork_branch": "venire",
+      "submodule_commit": "69cbaed3eabda737edc3246dde0690fed8f55df3",
       "baseline_tag": "v0.10.0",
       "baseline_commit": "99c78599e57ee0db323910857eb208cd2cb86339",
       "source_path": ".",

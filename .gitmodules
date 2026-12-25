@@ -1,4 +1,5 @@
 [submodule "vendor/skwir"]
 	path = vendor/skwir
-	url = https://github.com/skwir-org/skwir.git
+	url = https://github.com/HibernalGlow/skwir.git
+	branch = venire
 	update = none

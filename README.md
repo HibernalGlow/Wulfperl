@@ -47,7 +47,7 @@ cargo check --manifest-path vendor/skwir/Cargo.toml --locked \
 
 桌面检查需要 Rust 1.97 或更高版本。macOS 使用运行时编译 Metal 着色器。独立入口在 `crates/skwir`，完整工作区视图在 `crates/ui`，路径均相对于子模块。后续内嵌适配应共享该视图，宿主管理窗口和退出。当前未接入 Venire。
 
-子模块开发使用本地 `venire` 分支。新检出默认停在主仓固定的提交，首次开发可在该提交上运行 `git -C vendor/skwir switch -c venire`。当前远端指向公开上游。发布自有修改时，先将子仓提交发布到可访问的 fork，再同步 `.gitmodules` 的地址、远端分支与主仓指针。不要让主仓引用仅本地可见的提交。
+子模块远端 `origin` 指向自维护 fork `https://github.com/HibernalGlow/skwir.git`（跟踪 `venire` 分支），上游同步远端 `upstream` 指向 `https://github.com/skwir-org/skwir.git`。新检出默认停在主仓固定的提交，首次开发可在该提交上运行 `git -C vendor/skwir switch -B venire --track origin/venire`，并按需添加上游远端 `git -C vendor/skwir remote add upstream https://github.com/skwir-org/skwir.git`。发布自有修改时，先将子仓提交推送到 `origin/venire`，再回到主仓更新 `vendor/skwir` 指针；不要让主仓引用仅本地可见的提交。
 
 ## 核心验证
 
