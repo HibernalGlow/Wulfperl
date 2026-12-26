@@ -108,7 +108,7 @@ fn init_skwir_app() -> Result<Arc<SkwirApp>> {
     let _ = AppConfig::default;
     let app = SkwirApp::new(freya_config::embedded_app_config())?;
     app.plugins.take_stock(&app, env!("CARGO_PKG_VERSION"));
-    for plugin in skwir::at_start(&app, skwir::Told::Notices) {
+    for plugin in skwir::at_start(&app) {
         app.plugins.add(plugin, &app);
     }
     app.plugins.found_all(&app);
@@ -226,7 +226,7 @@ impl EmbeddedSkwirRoot {
         let pen_flag = Rc::clone(&penetration_enabled);
         let arch_flag = Rc::clone(&archive_action);
         let on_open_entry: skwir_ui::embed::OpenEntryCallback =
-            Rc::new(move |location, kind, _window, cx| {
+            Rc::new(move |location, kind, _listing, _window, cx| {
                 let mut outcome = OpenEntryOutcome::PassThrough;
                 let _ = weak_open.update(cx, |this, _cx| {
                     outcome = this.handle_open_entry(
@@ -308,7 +308,7 @@ impl EmbeddedSkwirRoot {
     fn handle_open_entry(
         &mut self,
         location: &Location,
-        kind: OpenEntryKind,
+        kind: &OpenEntryKind,
         penetration_enabled: bool,
         archive_action: ArchiveAction,
     ) -> OpenEntryOutcome {
@@ -338,7 +338,7 @@ impl EmbeddedSkwirRoot {
         };
 
         match kind {
-            OpenEntryKind::BrowseArchive => {
+            OpenEntryKind::Custom(command) if command == "rossi.browse_archive" => {
                 if is_archive_path(&path) {
                     let loc = location_for_archive(&path, "");
                     let name = path
@@ -350,7 +350,7 @@ impl EmbeddedSkwirRoot {
                 }
                 OpenEntryOutcome::PassThrough
             }
-            OpenEntryKind::ForceEnterDir => {
+            OpenEntryKind::Custom(command) if command == "rossi.force_enter_dir" => {
                 if path.is_dir() {
                     let name = path
                         .file_name()
@@ -361,7 +361,7 @@ impl EmbeddedSkwirRoot {
                 }
                 OpenEntryOutcome::PassThrough
             }
-            OpenEntryKind::OpenInReader => {
+            OpenEntryKind::Custom(command) if command == "rossi.open_in_reader" => {
                 if path.is_file() && is_image_path(&path) {
                     if let Some(parent) = path.parent() {
                         let name = path
@@ -374,7 +374,9 @@ impl EmbeddedSkwirRoot {
                 self.emit_open(&path, None, None);
                 OpenEntryOutcome::Consumed
             }
-            OpenEntryKind::Default { force_enter } => {
+            OpenEntryKind::Custom(_) => OpenEntryOutcome::PassThrough,
+            OpenEntryKind::Default { force_enter, .. } => {
+                let force_enter = *force_enter;
                 match decide_filesystem_open(&path, penetration_enabled, archive_action, force_enter)
                 {
                     OpenDecision::OpenInReader {

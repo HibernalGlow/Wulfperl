@@ -61,23 +61,63 @@
       "repository": "https://github.com/skwir-org/skwir.git",
       "fork_repository": "https://github.com/HibernalGlow/skwir.git",
       "fork_branch": "venire",
-      "submodule_commit": "69cbaed3eabda737edc3246dde0690fed8f55df3",
-      "baseline_tag": "v0.10.0",
-      "baseline_commit": "99c78599e57ee0db323910857eb208cd2cb86339",
+      "submodule_commit": "dec2d6be5d70a55ede613e9c2375136e3a816348",
+      "baseline_tag": "v0.11.0",
+      "baseline_commit": "0f583302df16a67231094550856cc2bf7b02665f",
       "source_path": ".",
       "destination_path": "vendor/skwir",
       "classification": "git_submodule",
       "license": "Apache-2.0",
-      "local_patches": [
-        "embed/patches/tagspaces_rating.patch (Skwir v0.11.0 82bc1a359ce3c3c2abcaf068fa203c01af733bab: TagSpaces top-level rating 1-5 / 0.5-step + tsi.json meta.tags)",
-        "embed/patches/search_tab_preserve.patch (Skwir v0.11.0 82bc1a359ce3c3c2abcaf068fa203c01af733bab: keep hidden search tabs awake so closing newly opened tabs does not reset search)",
-        "embed/patches/query_path_exclude.patch (Skwir v0.11.0 82bc1a359ce3c3c2abcaf068fa203c01af733bab: path: / -path: / NOT path: path keyword matching and exclusion with autocomplete and syntax highlighting)",
-        "embed/patches/query_presets.patch (Skwir v0.11.0 82bc1a359ce3c3c2abcaf068fa203c01af733bab: folder-agnostic saved search presets applicable to any current folder via sidebar, context menu, or command)"
-      ],
+      "local_patches": [],
       "verification": [
         "git submodule status -- vendor/skwir",
-        "cargo check --manifest-path vendor/skwir/Cargo.toml --locked -p skwir -p skwir-ui --features gpui_platform/runtime_shaders"
-      ]
+        "cargo check --locked --manifest-path vendor/skwir/Cargo.toml -p skwir -p skwir-macos-view -p skwir-archive-worker -p skwir-index-cli",
+        "cargo check --locked --manifest-path embed/Cargo.toml -p skwir-macos-view -p skwir-nsh-host",
+        "cargo test --locked --manifest-path vendor/skwir/Cargo.toml -p skwir-plugin-open-with --lib -- from_search",
+        "cargo test --locked --manifest-path vendor/skwir/Cargo.toml -p skwir-ui -p skwir-macos-view -p skwir-plugin-thumbnails --lib -- title_bar rossi_plugin folder_covers"
+      ],
+      "fork_tree": "7184698d8f581f680e46cd11b76480c541057201",
+      "migration_map": "openspec/changes/migrate-skwir-to-fork/migration.md",
+      "property_tags": {
+        "change": "openspec/changes/fix-skwir-property-tags/design.md",
+        "status": "local_worktree",
+        "results": "Locked UI check and OpenSpec change validation passed. 55 focused tests passed. GPUI layout measured at 180, 317 and 600 px. Standalone and embedded interactions pending.",
+        "symbols": {
+          "crates/ui/src/properties.rs": [
+            "Row::stacked",
+            "render",
+            "row_element"
+          ],
+          "crates/ui/src/properties/tag_chips.rs": [
+            "groups",
+            "render",
+            "chip"
+          ],
+          "crates/ui/src/tags.rs": [
+            "TagPins::rank",
+            "detail_text",
+            "detail_chip"
+          ],
+          "crates/plugins/tags/src/appledouble.rs": [
+            "tests::a_sidecar_started_for_a_file_is_one_a_mac_reads_and_holds_every_note"
+          ]
+        },
+        "verification": [
+          "cd vendor/skwir && cargo check --locked -p skwir-ui --tests",
+          "cd vendor/skwir && cargo nextest run --locked -p skwir-ui -p skwir-plugin-tags --lib -E 'test(/^properties::|^tags::|pin|appledouble::/)'",
+          "openspec validate fix-skwir-property-tags --strict"
+        ]
+      },
+      "integration": "openspec/changes/migrate-skwir-to-fork/design.md",
+      "top_input_drag": "openspec/changes/fix-skwir-top-input-drag/design.md",
+      "search_open_in_tab": "openspec/changes/add-skwir-search-open-in-tab/design.md",
+      "baseline_tag_commit": "82bc1a359ce3c3c2abcaf068fa203c01af733bab",
+      "dictionary": {
+        "source": "HibernalGlow/Ptilo:rust/crates/ptilo-dictionary",
+        "destination": "crates/ptilo-dictionary",
+        "license": "GPL-3.0-or-later",
+        "refresh": "Compare the complete src directory and LICENSE before publishing the fork."
+      }
     }
   ],
   "history_filter": {

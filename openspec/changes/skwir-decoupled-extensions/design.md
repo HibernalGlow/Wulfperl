@@ -1,10 +1,11 @@
-# Design: Skwir 解耦补丁与精确修改位置
+# Skwir 扩展的迁移前基线与修改位置
+
+原补丁名仅用于追溯，现行源码路径见[文件对照表](../migrate-skwir-to-fork/migration.md)。
 
 ## 上游基线
 
 - 仓库：`https://github.com/skwir-org/skwir.git`
 - 目标提交：`v0.11.0`（`82bc1a359ce3c3c2abcaf068fa203c01af733bab`）
-- 应用方式：`patch -s -p1 -F0 -i <patch>`（Venire `tools/skwir/prepare.py` 自动计算 SHA-256 隔离构建目录，不污染上游工作树）
 
 ## 补丁与修改位置清单
 
@@ -53,6 +54,4 @@
 
 ## 上游合并与升级指引
 
-升级 Skwir 锁定提交时：
-1. 更新 `Venire/tools/skwir/prepare.py` 中的 `REV` 并运行 `python3 tools/skwir/prepare.py` 校验 `-F0` 补丁应用结果。
-2. 若上游已原生合入对应能力，直接删除对应补丁并归档本 OpenSpec 变更；若仅上下文漂移，刷新补丁并同步更新 `Wulfperl/embed/patches/` 与 `Wulfperl/UPSTREAM_PROVENANCE.json`。
+在 `HibernalGlow/skwir` 的 `venire` 分支合并上游，逐项复查以上功能和对应测试。上游已有同等实现时，在 fork 内移除重复代码并复测。按[发布顺序](../migrate-skwir-to-fork/design.md)更新子模块、来源清单和 Venire 的锁定版本。

@@ -1,13 +1,10 @@
-# Proposal: Skwir 解耦拓展与补丁管理（skwir-decoupled-extensions）
+> 当前源码在 HibernalGlow/skwir 的 `venire` 分支。本文及配套设计和任务中的补丁与旧路径只记录迁移前的实现。现行构建和维护方式见[迁移说明](../migrate-skwir-to-fork/design.md)及[文件对照表](../migrate-skwir-to-fork/migration.md)。
 
-## 背景与动机
-
-Venire / Rossi 通过 Wulfperl 嵌入固定版本的 Skwir 桌面文件管理器（当前锁定上游 `v0.11.0`，commit `82bc1a359ce3c3c2abcaf068fa203c01af733bab`）。为了满足 TagSpaces 侧车评分、`.ts/tsi.json` `meta.tags` 索引识别以及「在新标签页打开搜索结果后关闭新标签页不重置原搜索」的交互需求，同时确保未来合并上游更新时无源码冲突，需要将所有面向 Skwir 上游的定制能力以**拓展/解耦补丁**形式维护并统一在 Wulfperl OpenSpec 中登记修改位置。
+# Skwir 插件与扩展
 
 ## 变更原则
 
-- **优先拓展/插件或解耦补丁**：不得直接改写上游工作树源码；只有在扩展点无法触达时才以最小化、严格上下文（`patch -p1 -F0`）补丁实现。
-- **单一归档与双向同步**：Venire 中 `tools/skwir/*.patch` 与 Wulfperl 中 `embed/patches/*.patch` 保持逐字节一致，所有修改点、边界与单测验收记录在 OpenSpec 与 `UPSTREAM_PROVENANCE.json`。
+Skwir 定制在 HibernalGlow/skwir 的 `venire` 分支实现。优先在插件内维护功能，缺少扩展点时直接修改 fork。两仓同步规格和来源版本。下列旧文件名仅用于追溯。
 
 ## 纳入范围
 

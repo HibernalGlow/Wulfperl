@@ -34,7 +34,7 @@ cargo run -p rossi-source-extract --bin wulfperl-extract -- \
 
 ## 桌面文件管理器 Skwir
 
-`vendor/skwir` 是保留上游历史的完整 Git 子模块，基线为 v0.10.0。上面的 mImageViewer 路径过滤规则只适用于原来的核心提取。Skwir 自有 Cargo 工作区、锁文件和带补丁的 GPUI，根工作区排除该目录。只测试核心时可跳过初始化。
+`vendor/skwir` 是保留上游历史的完整 Git 子模块，基线为 v0.11.0 后的上游提交 `0f583302d`。上面的 mImageViewer 路径过滤规则只适用于原来的核心提取。Skwir 在 fork 内维护 Cargo 工作区、锁文件和 GPUI 源码，根工作区排除该目录。只测试核心时可跳过初始化。
 
 为避免 Rossi 通过 Cargo Git 依赖获取 Wulfperl 时连带下载桌面源码，`.gitmodules` 对 Skwir 设定了 `update = none`。桌面开发者从新检出的 Wulfperl 根目录显式初始化。已有本地开发分支时先检查改动，不在开发中的子模块上执行更新。
 
@@ -45,9 +45,11 @@ cargo check --manifest-path vendor/skwir/Cargo.toml --locked \
   -p skwir -p skwir-ui --features gpui_platform/runtime_shaders
 ```
 
-桌面检查需要 Rust 1.97 或更高版本。macOS 使用运行时编译 Metal 着色器。独立入口在 `crates/skwir`，完整工作区视图在 `crates/ui`，路径均相对于子模块。后续内嵌适配应共享该视图，宿主管理窗口和退出。当前未接入 Venire。
+桌面检查需要 Rust 1.97 或更高版本。macOS 使用运行时编译 Metal 着色器。独立入口在 `crates/skwir`，完整工作区视图在 `crates/ui`，路径均相对于子模块。Venire 的内嵌动态库由子模块的 `crates/venire-view` 构建。Wulfperl 自有 NSH 与 macOS 宿主由 `embed/Cargo.toml` 构建并通过路径依赖同一子模块。
 
-子模块远端 `origin` 指向自维护 fork `https://github.com/HibernalGlow/skwir.git`（跟踪 `venire` 分支），上游同步远端 `upstream` 指向 `https://github.com/skwir-org/skwir.git`。新检出默认停在主仓固定的提交，首次开发可在该提交上运行 `git -C vendor/skwir switch -B venire --track origin/venire`，并按需添加上游远端 `git -C vendor/skwir remote add upstream https://github.com/skwir-org/skwir.git`。发布自有修改时，先将子仓提交推送到 `origin/venire`，再回到主仓更新 `vendor/skwir` 指针；不要让主仓引用仅本地可见的提交。
+子模块远端 `origin` 指向自维护 fork `https://github.com/HibernalGlow/skwir.git`（跟踪 `venire` 分支），上游同步远端 `upstream` 指向 `https://github.com/skwir-org/skwir.git`。新检出默认停在主仓固定的提交，首次开发可在该提交上运行 `git -C vendor/skwir switch --track origin/venire`，并按需添加上游远端 `git -C vendor/skwir remote add upstream https://github.com/skwir-org/skwir.git`。发布自有修改时，先将子仓提交推送到 `origin/venire`，再回到主仓更新 `vendor/skwir` 指针；不要让主仓引用仅本地可见的提交。
+
+发布时将 `git -C vendor/skwir rev-parse HEAD 'HEAD^{tree}'` 与 Venire 的 `tools/skwir/fork.lock` 对齐。插件和宿主改动直接在 fork 中维护。详见 [迁移对照表](openspec/changes/migrate-skwir-to-fork/migration.md)。
 
 ## 核心验证
 
