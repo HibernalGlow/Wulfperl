@@ -1,0 +1,42 @@
+name: Release Please（Wulfperl）
+
+# 使用 Release Please Manifest 模式管理 Wulfperl 版本与 Changelog：
+#   - 首次合入后将创建 v0.1.0 Release PR（见 release-please-config.json 的 release-as: "0.1.0"；
+#     v0.1.0 发布完成后移除 release-as 字段，后续按 Conventional Commits 自动递增）。
+#   - 默认 GITHUB_TOKEN 创建的 Tag/Release 不会触发其他 workflow 的 `on: release`，
+#     因此在同 workflow 内通过 `needs: release-please` + `workflow_call` 串联 macOS DMG 构建与上传。
+#   - 若需让 Release PR 自动触发 PR CI 检查，可配置仓库 Secret `RELEASE_PLEASE_TOKEN`。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build-macos-dmg:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    uses: ./.github/workflows/macos-dmg.yml
+    with:
+      release_tag: ${{ needs.release-please.outputs.tag_name }}
+      release_version: ${{ needs.release-please.outputs.version }}
+    secrets: inherit
+    permissions:
+      contents: write

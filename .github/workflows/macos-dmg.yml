@@ -1,0 +1,172 @@
+name: Wulfperl macOS DMG (arm64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "可选：将 DMG 上传到指定的 GitHub Release Tag（例如 v0.1.0）"
+        required: false
+        type: string
+        default: ""
+      release_version:
+        description: "可选：覆盖 CFBundleShortVersionString 与 DMG 文件名版本号（例如 0.1.0）"
+        required: false
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      release_tag:
+        description: "可选：将 DMG 上传到指定的 GitHub Release Tag"
+        required: false
+        type: string
+        default: ""
+      release_version:
+        description: "可选：覆盖 App 与 DMG 文件名版本号"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_BUILD_JOBS: "3"
+
+jobs:
+  build-dmg:
+    name: Build Wulfperl.app & DMG (macos-15 arm64)
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Wulfperl
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Init vendor/skwir submodule
+        # .gitmodules sets `update = none` and the gitlink may lag the remote tip,
+        # so fetch the exact pinned commit SHA shallowly (falling back to full fetch if needed).
+        run: |
+          set -euo pipefail
+          SKWIR_URL="$(git config -f .gitmodules --get submodule.vendor/skwir.url)"
+          SKWIR_SHA="$(git ls-tree HEAD vendor/skwir | awk '{print $3}')"
+          echo "Pinned vendor/skwir: ${SKWIR_SHA} (${SKWIR_URL})"
+          test -n "$SKWIR_SHA"
+          rm -rf vendor/skwir
+          mkdir -p vendor/skwir
+          git -C vendor/skwir init
+          git -C vendor/skwir remote add origin "$SKWIR_URL"
+          if ! git -C vendor/skwir fetch --depth 1 origin "$SKWIR_SHA"; then
+            echo "Shallow SHA fetch failed; fetching venire branch..."
+            git -C vendor/skwir fetch origin venire
+          fi
+          git -C vendor/skwir checkout --detach "$SKWIR_SHA"
+          git -C vendor/skwir rev-parse --short HEAD
+
+      - name: Resolve Rust toolchain from vendor/skwir
+        id: rust_channel
+        run: |
+          set -euo pipefail
+          channel="$(sed -nE 's/^channel = "([^"]+)"/\1/p' vendor/skwir/rust-toolchain.toml | head -n 1)"
+          if [[ -z "$channel" ]]; then
+            channel="stable"
+          fi
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "Resolved Rust toolchain: $channel"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust_channel.outputs.channel }}
+
+      - name: Install librsvg (rsvg-convert)
+        run: |
+          if ! command -v rsvg-convert >/dev/null 2>&1; then
+            brew install librsvg
+          fi
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "vendor/skwir -> target"
+          prefix-key: wulfperl-macos-dmg-arm64
+
+      - name: Resolve version
+        id: meta
+        run: |
+          set -euo pipefail
+          ver="${{ inputs.release_version }}"
+          if [[ -z "$ver" ]]; then
+            tag="${{ inputs.release_tag }}"
+            if [[ -n "$tag" ]]; then
+              ver="${tag#v}"
+            else
+              ver="0.1.0"
+            fi
+          fi
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "dmg_name=Wulfperl-${ver}-macOS-arm64.dmg" >> "$GITHUB_OUTPUT"
+
+      - name: Optional import of macOS codesign P12 certificate
+        id: codesign
+        env:
+          P12_B64: ${{ secrets.MACOS_CODESIGN_P12_B64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CODESIGN_P12_PASSWORD }}
+          CERT_NAME: ${{ secrets.MACOS_CODESIGN_CERT_NAME }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$P12_B64" && -n "$P12_PASSWORD" && -n "$CERT_NAME" ]]; then
+            KEYCHAIN_PATH="${RUNNER_TEMP}/wulfperl-build.keychain-db"
+            KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+            P12_PATH="${RUNNER_TEMP}/wulfperl-cert.p12"
+            printf '%s' "$P12_B64" | base64 --decode > "$P12_PATH"
+            security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security import "$P12_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            rm -f "$P12_PATH"
+            echo "identity=$CERT_NAME" >> "$GITHUB_OUTPUT"
+            echo "Imported signing certificate: $CERT_NAME"
+          else
+            echo "identity=-" >> "$GITHUB_OUTPUT"
+            echo "No P12 secrets configured; using ad-hoc signing."
+          fi
+
+      - name: Build and package Wulfperl macOS DMG
+        env:
+          WULFPERL_VERSION: ${{ steps.meta.outputs.version }}
+          WULFPERL_SIGN_IDENTITY: ${{ steps.codesign.outputs.identity }}
+          WULFPERL_DIST_DIR: ${{ runner.temp }}/wulfperl-dist
+          WULFPERL_TARGET_DIR: ${{ github.workspace }}/vendor/skwir/target
+          WULFPERL_DMG_NAME: ${{ steps.meta.outputs.dmg_name }}
+        run: |
+          set -euo pipefail
+          bash scripts/package_macos_dmg.sh
+          cd "${WULFPERL_DIST_DIR}"
+          shasum -a 256 "${WULFPERL_DMG_NAME}" > "${WULFPERL_DMG_NAME}.sha256"
+          ls -lh "${WULFPERL_DMG_NAME}" "${WULFPERL_DMG_NAME}.sha256"
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Wulfperl-${{ steps.meta.outputs.version }}-macOS-arm64
+          path: |
+            ${{ runner.temp }}/wulfperl-dist/${{ steps.meta.outputs.dmg_name }}
+            ${{ runner.temp }}/wulfperl-dist/${{ steps.meta.outputs.dmg_name }}.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload DMG to GitHub Release
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          DMG_PATH: ${{ runner.temp }}/wulfperl-dist/${{ steps.meta.outputs.dmg_name }}
+          SHA_PATH: ${{ runner.temp }}/wulfperl-dist/${{ steps.meta.outputs.dmg_name }}.sha256
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" "$DMG_PATH" "$SHA_PATH" --clobber
