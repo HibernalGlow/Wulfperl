@@ -32,6 +32,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_BUILD_JOBS: "3"
+  MACOSX_DEPLOYMENT_TARGET: "12.0"
 
 jobs:
   build-dmg:
@@ -92,6 +93,7 @@ jobs:
         with:
           workspaces: "vendor/skwir -> target"
           prefix-key: wulfperl-macos-dmg-arm64
+          cache-on-failure: true
 
       - name: Resolve version
         id: meta

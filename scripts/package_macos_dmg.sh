@@ -31,8 +31,10 @@ fi
 
 DMG_NAME="${WULFPERL_DMG_NAME:-${DISPLAY_NAME}-${VERSION}-macOS-arm64.dmg}"
 DMG_PATH="$DIST_DIR/$DMG_NAME"
-BIN_DIR="$TARGET_DIR/release"
+CARGO_PROFILE="${WULFPERL_CARGO_PROFILE:-dist}"
+BIN_DIR="$TARGET_DIR/$CARGO_PROFILE"
 SIGN_IDENTITY="${WULFPERL_SIGN_IDENTITY:--}"
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
 STAGE_DIR="$(mktemp -d /tmp/wulfperl-dmg-stage.XXXXXX)"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 
@@ -54,8 +56,9 @@ if [[ "${WULFPERL_SKIP_BUILD:-0}" != "1" ]]; then
   for w in "${WORKERS[@]}"; do
     PKGS+=(-p "$w")
   done
-  echo "==> Building $DISPLAY_NAME v$VERSION (release, locked) -> $TARGET_DIR"
-  CARGO_TARGET_DIR="$TARGET_DIR" cargo build --release --locked \
+  echo "==> Building $DISPLAY_NAME v$VERSION (profile=$CARGO_PROFILE, locked, bundled-sqlite, macOS>=$MACOSX_DEPLOYMENT_TARGET) -> $TARGET_DIR"
+  CARGO_TARGET_DIR="$TARGET_DIR" cargo build --profile "$CARGO_PROFILE" --locked \
+    --features skwir/bundled-sqlite \
     --manifest-path "$SRC/Cargo.toml" \
     "${PKGS[@]}"
 fi
