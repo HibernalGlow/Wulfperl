@@ -183,7 +183,15 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
         // Hit tested at the event's own position against the frame on
         // screen: a press is the surface's whatever the window last saw
         // (no move since it opened, keyboard input since).
-        if phase != DispatchPhase::Bubble || !over(&s, &h, e.position, window) {
+        let (x, y) = root_point(&s, e.position);
+        // GPUI places native component hitboxes above the surface hitbox.
+        // Intercept presses on NSH overlays (e.g. a floating dock) drawn
+        // above a native component during Capture so they do not pass
+        // through to the native component's Bubble listeners.
+        let capture_overlay =
+            phase == DispatchPhase::Capture && crate::input::overlay_hits_above_native(&s, x, y);
+        if !capture_overlay && (phase != DispatchPhase::Bubble || !over(&s, &h, e.position, window))
+        {
             return;
         }
         let Some(button) = button(e.button) else {
@@ -194,7 +202,6 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
             cx.stop_propagation();
             return;
         }
-        let (x, y) = root_point(&s, e.position);
         if takes_focus(f.is_focused(window), window.focused(cx).is_some(), || {
             crate::input::focusable_at(&s, x, y)
         }) {
@@ -240,12 +247,17 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
     let s = surface.clone();
     window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
         let _in = crate::window::enter(&s, root);
-        if phase != DispatchPhase::Bubble {
-            return;
-        }
-        let Some(button) = button(e.button) else {
+        let Some(raw_button) = button(e.button) else {
             return;
         };
+        let (x, y) = root_point(&s, e.position);
+        let capture_overlay = phase == DispatchPhase::Capture
+            && s.input_pressed.get() & (1 << raw_button) != 0
+            && crate::input::overlay_hits_above_native(&s, x, y);
+        if !capture_overlay && phase != DispatchPhase::Bubble {
+            return;
+        }
+        let button = raw_button;
         // Whatever this release ends, the button held is no longer known
         // (one pressed outside the surface, a Control-click released as
         // the left button): the next move says it again.
@@ -288,6 +300,9 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
                 pressed_button: None,
             },
         );
+        if capture_overlay {
+            cx.stop_propagation();
+        }
         crate::rt::flush(cx);
     });
 
@@ -295,10 +310,13 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
     let h = hitbox.clone();
     window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
         let _in = crate::window::enter(&s, root);
-        if phase != DispatchPhase::Bubble {
+        let (x, y) = root_point(&s, e.position);
+        let overlay_hover = crate::input::overlay_hits_above_native(&s, x, y);
+        let capture_overlay = phase == DispatchPhase::Capture && overlay_hover;
+        if !capture_overlay && phase != DispatchPhase::Bubble {
             return;
         }
-        let hovered = over(&s, &h, e.position, window);
+        let hovered = over(&s, &h, e.position, window) || overlay_hover;
         if e.pressed_button.is_none() {
             if s.input_pressed.get() & 1 != 0 {
                 cancel_press(&s, &e.modifiers);
@@ -308,7 +326,6 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
             }
         }
         let pressed = s.input_pressed.get() != 0;
-        let (x, y) = root_point(&s, e.position);
         let kind = if hovered || pressed {
             s.input_hovered.set(true);
             PointerKind::Move
@@ -336,6 +353,9 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
                 pressed_button: e.pressed_button.and_then(button),
             },
         );
+        if capture_overlay {
+            cx.stop_propagation();
+        }
         crate::rt::flush(cx);
     });
 

@@ -1847,6 +1847,29 @@ pub(crate) fn takes_pointer(root: &NshView, x: f32, y: f32) -> bool {
     pick(root, x, y, true).is_some_and(|hit| hit.item.is_some() || hit.view.id() != root.id())
 }
 
+/// Whether `(x, y)` (root coordinates) hits an NSH view or hosted item that
+/// sits above a mounted native component (such as a floating dock or popover
+/// drawn over a GPUI-embedded view).
+///
+/// GPUI inserts native component hitboxes above the surface hitbox, so
+/// [`crate::events`] must intercept these pointer events in
+/// `DispatchPhase::Capture` before the native component's bubble listeners
+/// receive them.
+pub(crate) fn overlay_hits_above_native(surface: &Surface, x: f32, y: f32) -> bool {
+    if crate::native::component_count(surface) == 0 {
+        return false;
+    }
+    let root = surface.input_root();
+    let Some(hit) = pick(&root, x, y, true) else {
+        return false;
+    };
+    if hit.item.is_none() && hit.view.id() == root.id() {
+        return false;
+    }
+    // Hits on or inside a native component belong to that component.
+    !chain(&hit.view).iter().any(|v| v.kind() == ViewKind::Native)
+}
+
 /// A rectangle in root coordinates: x, y, width, height.
 type Area = (f32, f32, f32, f32);
 
@@ -5342,5 +5365,35 @@ mod tests {
         focused.state_mut().events.set(EventKind::KeyUp, false);
         crate::key_focus::clear(&surface);
         assert!(!hears_keys(&surface));
+    }
+
+    #[test]
+    fn overlay_hits_above_native_ignores_native_and_box_none_gaps() {
+        let surface = Surface::new(nsh_engine::Environment::default());
+        surface.root.state_mut().frame = rect(0.0, 0.0, 400.0, 400.0);
+        // Full-screen native component (e.g. embedded Skwir view).
+        let native = view(
+            &surface.root,
+            2,
+            ViewKind::Native,
+            rect(0.0, 0.0, 400.0, 400.0),
+        );
+        crate::native::create(&surface, &native);
+        // Floating dock overlay wrapper (`box-none`) with a button inside.
+        let wrapper = view(
+            &surface.root,
+            4,
+            ViewKind::View,
+            rect(0.0, 320.0, 400.0, 80.0),
+        );
+        wrapper.state_mut().props.pointer_events = PointerEvents::BoxNone;
+        let _button = view(&wrapper, 6, ViewKind::View, rect(150.0, 20.0, 100.0, 40.0));
+
+        // Clicking directly on the native view passes through to it.
+        assert!(!overlay_hits_above_native(&surface, 200.0, 150.0));
+        // Clicking the transparent `box-none` gap beside the dock passes through.
+        assert!(!overlay_hits_above_native(&surface, 50.0, 350.0));
+        // Clicking the floating dock button intercepts in Capture phase.
+        assert!(overlay_hits_above_native(&surface, 200.0, 350.0));
     }
 }
