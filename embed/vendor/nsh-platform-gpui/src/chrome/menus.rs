@@ -1022,7 +1022,6 @@ fn text_width(window: &Window, text: &str) -> f32 {
         background_color: None,
         underline: None,
         strikethrough: None,
-        position: Default::default(),
     };
     let line = window
         .text_system()

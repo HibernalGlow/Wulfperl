@@ -1214,7 +1214,7 @@ fn open(
         }
         view
     });
-    (gpui::Task::ready(opening), shown)
+    (opening, shown)
 }
 
 /// GPUI shows a window as it opens on Linux (X11, Wayland), whatever

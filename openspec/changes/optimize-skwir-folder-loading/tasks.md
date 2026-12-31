@@ -6,6 +6,7 @@
 - [x] 1.2 实现可见队列和切换取消。在仅含两份封面补丁的基线上运行 `cargo test --locked -p skwir-ui --features gpui_platform/runtime_shaders --lib views::grid`。
 - [x] 1.3 在固定基线用 `patch -p1 -F0` 验证补丁及跨仓一致性，记录目录样本计时。
 - [x] 1.4 运行 `openspec validate optimize-skwir-folder-loading --strict` 和 `openspec validate --specs --strict`。
+- [ ] 1.5 在 Skwir fork 中保留离屏后已完成的封面槽位，以有界 LRU 次序淘汰，并回归检查滚动返回复用、未完成任务取消和缓存容量。
 
 ## 迁移前验证记录
 

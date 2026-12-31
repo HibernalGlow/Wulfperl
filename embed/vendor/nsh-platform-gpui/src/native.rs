@@ -908,7 +908,9 @@ impl ComponentItem {
         let takes_pointer = component.takes_pointer();
         self.put(component);
         let size = geometry.document.size;
-        let mask = ContentMask::new(geometry.visible);
+        let mask = ContentMask {
+            bounds: geometry.visible,
+        };
         let (focus, element) = window.with_content_mask(Some(mask), |window| {
             // Under the component's own hitboxes: nsh's input (and the
             // embedding app's, under the surface) stays away from its box.
@@ -1056,7 +1058,6 @@ fn placeholder(cx: &mut DrawCx<'_>, size: (f32, f32), text: &'static str) {
             background_color: None,
             underline: None,
             strikethrough: None,
-            position: Default::default(),
         };
         let line = window
             .text_system()

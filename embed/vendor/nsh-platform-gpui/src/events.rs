@@ -56,6 +56,17 @@ fn takes_focus(focused: bool, other: bool, focusable: impl FnOnce() -> bool) -> 
     !focused && (!other || focusable())
 }
 
+/// Whether `position` (window coordinates) is the surface's: on its hitbox,
+/// or on one of its overlays shown past its edges ([`crate::beyond`]).
+fn over(
+    surface: &Surface,
+    hitbox: &Hitbox,
+    position: gpui::Point<Pixels>,
+    window: &Window,
+) -> bool {
+    hitbox.is_hovered_at(position, window) || crate::beyond::hovered_at(surface, position, window)
+}
+
 /// Points the surface's hitbox: the cursor over `(x, y)` (root
 /// coordinates) for the next frame, which is drawn when it changed.
 fn update_cursor(surface: &Rc<Surface>, x: f32, y: f32) {
@@ -97,12 +108,12 @@ fn cancel_press(surface: &Rc<Surface>, modifiers: &gpui::Modifiers) {
     );
 }
 
-fn root_point(surface: &Surface, position: gpui::Point<Pixels>) -> (f32, f32) {
+pub(crate) fn root_point(surface: &Surface, position: gpui::Point<Pixels>) -> (f32, f32) {
     let (ox, oy) = surface.origin.get();
     (f32::from(position.x) - ox, f32::from(position.y) - oy)
 }
 
-fn cursor_style(c: Cursor) -> CursorStyle {
+pub(crate) fn cursor_style(c: Cursor) -> CursorStyle {
     match c {
         Cursor::Arrow => CursorStyle::Arrow,
         Cursor::Hand => CursorStyle::PointingHand,
@@ -172,7 +183,15 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
         // Hit tested at the event's own position against the frame on
         // screen: a press is the surface's whatever the window last saw
         // (no move since it opened, keyboard input since).
-        if phase != DispatchPhase::Bubble || !h.is_hovered_at(e.position, window) {
+        let (x, y) = root_point(&s, e.position);
+        // GPUI places native component hitboxes above the surface hitbox.
+        // Intercept presses on NSH overlays (e.g. a floating dock) drawn
+        // above a native component during Capture so they do not pass
+        // through to the native component's Bubble listeners.
+        let capture_overlay =
+            phase == DispatchPhase::Capture && crate::input::overlay_hits_above_native(&s, x, y);
+        if !capture_overlay && (phase != DispatchPhase::Bubble || !over(&s, &h, e.position, window))
+        {
             return;
         }
         let Some(button) = button(e.button) else {
@@ -183,7 +202,6 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
             cx.stop_propagation();
             return;
         }
-        let (x, y) = root_point(&s, e.position);
         if takes_focus(f.is_focused(window), window.focused(cx).is_some(), || {
             crate::input::focusable_at(&s, x, y)
         }) {
@@ -229,12 +247,17 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
     let s = surface.clone();
     window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
         let _in = crate::window::enter(&s, root);
-        if phase != DispatchPhase::Bubble {
-            return;
-        }
-        let Some(button) = button(e.button) else {
+        let Some(raw_button) = button(e.button) else {
             return;
         };
+        let (x, y) = root_point(&s, e.position);
+        let capture_overlay = phase == DispatchPhase::Capture
+            && s.input_pressed.get() & (1 << raw_button) != 0
+            && crate::input::overlay_hits_above_native(&s, x, y);
+        if !capture_overlay && phase != DispatchPhase::Bubble {
+            return;
+        }
+        let button = raw_button;
         // Whatever this release ends, the button held is no longer known
         // (one pressed outside the surface, a Control-click released as
         // the left button): the next move says it again.
@@ -277,6 +300,9 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
                 pressed_button: None,
             },
         );
+        if capture_overlay {
+            cx.stop_propagation();
+        }
         crate::rt::flush(cx);
     });
 
@@ -284,10 +310,13 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
     let h = hitbox.clone();
     window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
         let _in = crate::window::enter(&s, root);
-        if phase != DispatchPhase::Bubble {
+        let (x, y) = root_point(&s, e.position);
+        let overlay_hover = crate::input::overlay_hits_above_native(&s, x, y);
+        let capture_overlay = phase == DispatchPhase::Capture && overlay_hover;
+        if !capture_overlay && phase != DispatchPhase::Bubble {
             return;
         }
-        let hovered = h.is_hovered_at(e.position, window);
+        let hovered = over(&s, &h, e.position, window) || overlay_hover;
         if e.pressed_button.is_none() {
             if s.input_pressed.get() & 1 != 0 {
                 cancel_press(&s, &e.modifiers);
@@ -297,7 +326,6 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
             }
         }
         let pressed = s.input_pressed.get() != 0;
-        let (x, y) = root_point(&s, e.position);
         let kind = if hovered || pressed {
             s.input_hovered.set(true);
             PointerKind::Move
@@ -325,6 +353,9 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
                 pressed_button: e.pressed_button.and_then(button),
             },
         );
+        if capture_overlay {
+            cx.stop_propagation();
+        }
         crate::rt::flush(cx);
     });
 
@@ -363,7 +394,9 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
     let h = hitbox.clone();
     window.on_mouse_event(move |e: &ScrollEvent, phase, window, cx| {
         let _in = crate::window::enter(&s, root);
-        if phase != DispatchPhase::Bubble || !h.should_handle_scroll(window) {
+        if phase != DispatchPhase::Bubble
+            || !(h.should_handle_scroll(window) || crate::beyond::should_handle_scroll(&s, window))
+        {
             return;
         }
         let (x, y) = root_point(&s, e.position);
@@ -372,10 +405,10 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
         let (dx, dy, precise) = match e.delta {
             ScrollDelta::Pixels(p) => (-f32::from(p.x), -f32::from(p.y), true),
             ScrollDelta::Lines(l) => (-l.x * LINE, -l.y * LINE, false),
-            // Pages (a wheel set to scroll one screen at a time) are the
-            // viewport's width and height; the surface's size stands for
-            // it, as a page is on the web backend. Steps, like lines.
-
+            ScrollDelta::Pages(p) => {
+                let (w, h) = s.size();
+                (-p.x * w, -p.y * h, false)
+            }
         };
         let event = WheelEvent {
             x,
@@ -390,7 +423,7 @@ pub(crate) fn install<V: gpui::EntityInputHandler>(
         // `onWheel` keeps GPUI's unit, pages in points; positive toward the
         // end, as `dx`.
         let delta = match e.delta {
-            ScrollDelta::Pixels(_) => nsh_core::WheelDelta::Points(
+            ScrollDelta::Pixels(_) | ScrollDelta::Pages(_) => nsh_core::WheelDelta::Points(
                 nsh_core::geometry::point(nsh_core::Points(dx), nsh_core::Points(dy)),
             ),
             ScrollDelta::Lines(l) => {
