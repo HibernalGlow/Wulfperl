@@ -291,3 +291,17 @@
 - `crates/ui/src/embed.rs`
 - `vendor/zed/crates/gpui_apple/src/metal_target.rs`
 - `vendor/zed/crates/gpui_macos/src/host_frame.rs`
+
+## 2026-12-31 · 0.12 开发分支对照
+
+本地合并以 `skwir-org/skwir:main@e782df3dc` 为准。上游清单仍为 0.11.0。以下对照补充历史补丁名，发布锁和 gitlink 保持已发布版本。
+
+- [#66](https://github.com/skwir-org/skwir/pull/66) · `0c7f0d10d`、`1bbc721f0`。采用 ADR-166 的有界搜索保留和 Usage 休眠恢复。移除 `crates/core/src/tabs.rs` 的常醒豁免以及 `crates/ui/src/tabs.rs` 的对应判断。`crates/core/src/app.rs` 通过 `is_search_result_location` 把 `pool:` 交给同一保留逻辑，继续支持 `core.search_open_in_tab`。最近搜索、保存预设的持久化有独立生命周期。
+- [#67](https://github.com/skwir-org/skwir/pull/67) · `ce4e31d67`、`014e05079`。目录图片由 `crates/plugins/thumbnails/src/covers.rs` 和 `Shell::thumb_or_cover` 提供。网格和泳道共用 `views/grid.rs::covered`，移除 `MetadataProvider::visible_only`、`VisibleCovers` 和各泳道缓存。直接使用 `thumbnails.folder_covers` 的 `inside`（默认）、`cover`、`off` 三档，不转换旧布尔值。
+- [#68](https://github.com/skwir-org/skwir/pull/68) · `a8b8b7a43`。搜索池的 `Runtime::publish_sidebar` 使用 `Place::tip`。标签由 `crates/plugins/tags/src/sidebar.rs::files_said` 提供本地化计数，保留置顶和建议分组，移除旧 `Place::preview` 和逐标签枚举文件名。
+- [#69](https://github.com/skwir-org/skwir/pull/69) · `dd8444b7f`。按 ADR-178，`crates/plugins/search-pool/src/archive_index.rs::attach_matched_cover` 先写 `fields::Matched`，`Provider::trail` 开启命中详情。`crates/plugins/query/src/provider.rs::evaluate_cached_paths` 直接用可写条目调用 `full_match`。页号、数量、排序与文案均使用 `keys::MATCHED`。上游尚未提供压缩包成员和指定页缩略图，fork 仅以 `keys::MATCHED_PICTURE` 传递临时图片引用。普通归档浏览在 `crates/venire-view/src/archive_provider.rs` 和 Wulfperl 的 `embed/skwir-nsh-host/src/archive_provider.rs` 设置 `Trail::matches = false`。
+- [#70](https://github.com/skwir-org/skwir/pull/70) · `2d9e58184`。采用上游 `elements/uniform_grid.rs` 的布局、`views/grid.rs` 的短标题与键盘导航，沿用 `ui.grid_pack_folders`。单击打开、TagSpaces 评分、建议标签、颜色过滤和文件堆叠继续由 fork 提供。
+
+本地未发布的 gpui-fast 工作区用 Rust 1.101.0。`crates/ui/src/elements/edge.rs::touch_drag` 将触摸事件交给滑块和分隔条的指针处理，`window_drag.rs::area` 直接启动窗口移动。`media.rs::media_accepts` 请求 BGRA 帧。`markdown.rs::Reads` 使用 `skwir_core::direction::of_text`，与 `sides.rs` 一样按物理边对齐。该后端没有上游的平面帧接口与完整双向排版属性。
+
+复核前先运行 `cargo build --locked -p skwir-archive-worker` 并将 `SKWIR_ARCHIVE_WORKER` 指向生成的可执行文件。分别执行 `cargo nextest run --locked -p skwir --test search_kept`、`cargo nextest run --locked -p skwir-plugin-thumbnails --lib -- covers::`、`cargo nextest run --locked -p skwir-plugin-search-pool --lib`、`cargo nextest run --locked -p skwir-plugin-tags --lib -- sidebar::` 和 `cargo nextest run --locked -p skwir-ui --lib -- views::grid:: views::swimlanes:: uniform_grid::`。Linux 窗口键盘测试与 macOS 实机交互需在对应平台验收。
