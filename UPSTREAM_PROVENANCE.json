@@ -78,6 +78,39 @@
       ],
       "fork_tree": "7184698d8f581f680e46cd11b76480c541057201",
       "migration_map": "openspec/changes/migrate-skwir-to-fork/migration.md",
+      "tag_menu_new_search": {
+        "change": "openspec/changes/add-skwir-tag-menu-new-search/design.md",
+        "status": "local_worktree",
+        "results": "Pending verification.",
+        "symbols": {
+          "crates/plugins/query/src/lib.rs": [
+            "query.location"
+          ],
+          "crates/plugins/tags/src/everywhere.rs": [
+            "no_location",
+            "needs_search"
+          ],
+          "crates/plugins/tags/src/browse.rs": [
+            "SearchArgs",
+            "search",
+            "pane_holds_tabs",
+            "search_item",
+            "tag_menu",
+            "place_menu"
+          ],
+          "crates/plugins/tags/src/lib.rs": [
+            "tags.search"
+          ]
+        },
+        "verification": [
+          "CARGO_TARGET_DIR=/Volumes/BOX/rossi-target/venire-skwir-011 cargo check --locked --manifest-path vendor/skwir/Cargo.toml -p skwir -p skwir-ui -p skwir-plugin-tags -p skwir-plugin-query -p skwir-macos-view",
+          "CARGO_TARGET_DIR=/Volumes/BOX/rossi-target/venire-skwir-011 cargo test --locked --manifest-path vendor/skwir/Cargo.toml -p skwir-plugin-query --lib -- location",
+          "CARGO_TARGET_DIR=/Volumes/BOX/rossi-target/venire-skwir-011 cargo test --locked --manifest-path vendor/skwir/Cargo.toml -p skwir-plugin-tags --lib",
+          "CARGO_TARGET_DIR=/Volumes/BOX/rossi-target/venire-skwir-011 cargo test --locked --manifest-path vendor/skwir/Cargo.toml -p skwir --test search_tags --test dialogs_offer --test viewer_offers --test tags_location",
+          "cargo check --locked --manifest-path embed/Cargo.toml -p skwir-macos-view -p skwir-nsh-host",
+          "openspec validate add-skwir-tag-menu-new-search --strict"
+        ]
+      },
       "property_tags": {
         "change": "openspec/changes/fix-skwir-property-tags/design.md",
         "status": "local_worktree",
@@ -106,6 +139,229 @@
           "cd vendor/skwir && cargo check --locked -p skwir-ui --tests",
           "cd vendor/skwir && cargo nextest run --locked -p skwir-ui -p skwir-plugin-tags --lib -E 'test(/^properties::|^tags::|pin|appledouble::/)'",
           "openspec validate fix-skwir-property-tags --strict"
+        ]
+      },
+      "swimlanes_view": {
+        "change": "openspec/changes/upgrade-skwir-swimlanes-view/design.md",
+        "status": "local_worktree",
+        "results": "2026-12-26，87/87 项定向测试、fork 与 embed 原工作区锁定检查、本地化目录检查、双仓变更严格校验均通过。embed/Cargo.lock 补齐查询插件已有的 tempfile 依赖。独立版已签名安装并核对 SHA-256。中文安装版及嵌入测试宿主均通过真实窗口交互检查，覆盖旧看板恢复、双向切换、折叠、大图缩放、搜索平铺、四列分组与合并为两列。嵌入宿主另通过重启恢复和无头冒烟测试。在 macOS 两种宿主中用 11 个文件夹的 25 张图片实测多列叠放、缩放重排及网格说明共享，目视比对卡片、封面与折叠窄轨截图。尺寸按需读出 300 × 180。嵌入窗口另验证路径与长名称滚动的开关组合、重启恢复、跨组方向键、长组独立滚动和父级合并。Clippy 有警告。独立版测试窗口退出时 GPUI 记录一次 window not found，退出码为 0。",
+        "symbols": {
+          "crates/core/src/location.rs": [
+            "SearchProgress",
+            "OpenLocation::search_progress"
+          ],
+          "crates/plugins/query/src/provider.rs": [
+            "WalkProgress::check",
+            "Shared::start",
+            "Batcher::walking",
+            "consider",
+            "QueryLocation::search_progress"
+          ],
+          "crates/ui/src/loading.rs": [
+            "Shell::sync_loading",
+            "message"
+          ],
+          "crates/ui/src/status.rs": [
+            "searching"
+          ],
+          "crates/core/src/settings.rs": [
+            "section::SWIMLANES"
+          ],
+          "crates/ui/src/views/mod.rs": [
+            "specs (views_board = Board, views_swimlanes = Swimlanes)"
+          ],
+          "crates/ui/src/toolbar.rs": [
+            "asset"
+          ],
+          "crates/ui/assets/toolbar/swimlanes.svg": [
+            "swimlanes"
+          ],
+          "crates/ui/src/embed.rs": [
+            "prepare_embedded_app",
+            "mount_embedded_shell",
+            "embedded_swimlanes_register_preferences_and_session_storage"
+          ],
+          "crates/ui/src/views/grid.rs": [
+            "covers",
+            "MatchedCover",
+            "fitted",
+            "mosaic_of",
+            "matched_cover_of",
+            "mosaic",
+            "folder_cover",
+            "archive_match_cover",
+            "GridView::tile_height",
+            "GridView::tile_width",
+            "GridView::icon",
+            "GridView::name_lines",
+            "uses_grid_tiles",
+            "tile",
+            "arriving_cell"
+          ],
+          "crates/ui/src/views/list.rs": [
+            "Shell::fields_shown"
+          ],
+          "crates/ui/src/views/grid/covers.rs": [
+            "VisibleCovers"
+          ],
+          "crates/ui/src/view.rs": [
+            "SWIMLANES",
+            "board_and_swimlanes_have_distinct_renderers_and_controls",
+            "Zooms::Swimlanes",
+            "PaneView::folder_merge_depth"
+          ],
+          "crates/ui/src/settings.rs": [
+            "SWIMLANES_SHOW_PATHS_KEY",
+            "SWIMLANES_SCROLL_NAMES_KEY",
+            "SWIMLANES_SEARCH_EXPAND_KEY",
+            "SWIMLANES_GROUP_BY_FOLDER_KEY",
+            "SWIMLANES_FOLDER_MERGE_LEVEL_KEY",
+            "SWIMLANES_CARD_STYLE_KEY"
+          ],
+          "crates/ui/src/session.rs": [
+            "Session::swimlanes_zoom",
+            "Looks::swimlanes_zoom"
+          ],
+          "crates/ui/src/commands.rs": [
+            "ui.swimlanes_show_paths",
+            "ui.swimlanes_scroll_names",
+            "ui.swimlanes_search_expand",
+            "ui.swimlanes_group_by_folder",
+            "ui.swimlanes_folder_merge",
+            "ui.swimlanes_card_style"
+          ],
+          "crates/ui/src/shell.rs": [
+            "Preferences::swimlanes_*",
+            "Shell::swimlanes_zoom",
+            "Shell::render_pane",
+            "Shell::zoom_to",
+            "Shell::run_ui"
+          ],
+          "crates/ui/src/address.rs": [
+            "view_options"
+          ],
+          "crates/ui/src/views/swimlanes/mod.rs": [
+            "SwimlanesView",
+            "decide_mode",
+            "column_offsets",
+            "folder_toggle",
+            "folder_merge_steps",
+            "SwimlanesView::reset"
+          ],
+          "crates/ui/src/views/swimlanes/packing.rs": [
+            "pack",
+            "measure",
+            "SwimlanesView::repack",
+            "SwimlanesView::beside",
+            "SwimlanesView::adjacent_group"
+          ],
+          "crates/ui/src/views/swimlanes/card.rs": [
+            "SwimlanesCardStyle",
+            "SWIMLANES_ZOOMS",
+            "DEFAULT_SWIMLANES_ZOOM",
+            "CardMetrics",
+            "card_element",
+            "arriving_card",
+            "read_cards"
+          ],
+          "crates/ui/src/views/swimlanes/grouping.rs": [
+            "MAX_COLUMNS",
+            "MAX_GROUP_COLUMNS",
+            "MAX_MERGE_LEVEL",
+            "parent_subtitle",
+            "folder_label",
+            "common_ancestor",
+            "fold_folder",
+            "build_folder_swimlanes",
+            "group_columns_capped"
+          ],
+          "crates/ui/src/views/swimlanes/bar.rs": [
+            "search_label",
+            "search_status",
+            "render_bar"
+          ],
+          "crates/ui/src/palette.rs": [
+            "ui_commands"
+          ],
+          "crates/ui/src/views/swimlanes/title.rs": [
+            "FolderTitle",
+            "travel"
+          ],
+          "crates/ui/src/views/swimlanes/column.rs": [
+            "column",
+            "render_collapsed_column",
+            "attach_column_drop"
+          ],
+          "crates/ui/src/views/swimlanes/flat.rs": [
+            "SwimlanesView::render_flat"
+          ],
+          "crates/ui/src/views/swimlanes/tests.rs": [
+            "mode_matrix_selects_expected_layout",
+            "navigation_reset_releases_collapsed_lanes_and_cached_layout"
+          ],
+          "crates/core/l10n/{en,zh-Hans}.ftl": [
+            "settings_section_swimlanes"
+          ],
+          "crates/ui/l10n/{en,zh-Hans}.ftl": [
+            "views_swimlanes",
+            "views_swimlanes_*",
+            "swimlanes_*",
+            "address_swimlanes_*",
+            "commands_swimlanes_*",
+            "palette_swimlanes_*",
+            "settings_swimlanes_*"
+          ],
+          "crates/skwir/src/catalogs.rs": [
+            "tools/words/extract.py"
+          ]
+        },
+        "verification": [
+          "cargo check --locked --manifest-path vendor/skwir/Cargo.toml -p skwir -p skwir-macos-view -p skwir-ui --tests",
+          "cargo nextest run --locked --manifest-path vendor/skwir/Cargo.toml -p skwir-plugin-query --lib -E 'test(/provider::tests::search_progress/)'",
+          "cargo nextest run --locked --manifest-path vendor/skwir/Cargo.toml -p skwir-ui --features gpui_platform/runtime_shaders --lib -E 'test(/^(loading::tests::|view::tests::|views::board::|views::swimlanes::|embed::tests::|commands::tests::|settings::tests::|session::tests::|address::tests::|toolbar::tests::|views::grid::|views::list::tests::)/)'",
+          "cargo check --locked --manifest-path embed/Cargo.toml -p skwir-macos-view -p skwir-nsh-host",
+          "(cd vendor/skwir && python3 tools/words/extract.py --check)",
+          "openspec validate upgrade-skwir-swimlanes-view --strict"
+        ]
+      },
+      "folder_loading": {
+        "change": "openspec/changes/optimize-skwir-folder-loading/design.md",
+        "status": "local_worktree",
+        "results": "Completed cover answers are retained across scrolling with at most 256 offscreen results; focused test and runtime verification are pending.",
+        "symbols": {
+          "crates/ui/src/views/grid/covers.rs": [
+            "VisibleCovers::sync",
+            "VisibleCovers::prune",
+            "Slot::keep",
+            "scrolling_keeps_completed_answers_and_cancels_pending_work",
+            "completed_answers_are_evicted_by_oldest_visibility"
+          ]
+        },
+        "verification": [
+          "CARGO_TARGET_DIR=/Volumes/BOX/rossi-target/venire-skwir-011 cargo test --locked --manifest-path vendor/skwir/Cargo.toml -p skwir-ui --features gpui_platform/runtime_shaders --lib -- views::grid::covers::tests",
+          "openspec validate optimize-skwir-folder-loading --strict"
+        ]
+      },
+      "recent_search_results": {
+        "change": "openspec/changes/retain-skwir-search-results/design.md",
+        "status": "local_worktree",
+        "results": "Locked UI and query cargo check passed, and 4 existing list tests passed. Search-result removals use incremental Removed events; list and grid preserve a surviving visible anchor when listing order changes. Grid tests are blocked by a pre-existing missing SortKey import in crates/core/src/workspace.rs test compilation.",
+        "symbols": {
+          "crates/plugins/query/src/provider.rs": [
+            "Shared::recheck",
+            "QueryLocation::refresh"
+          ],
+          "crates/ui/src/views/list.rs": [
+            "PaneRows::before"
+          ],
+          "crates/ui/src/views/grid.rs": [
+            "GridView::keep_top"
+          ]
+        },
+        "verification": [
+          "cargo check --locked -p skwir-ui -p skwir-plugin-query",
+          "cargo test --locked -p skwir-ui views::list::tests --lib",
+          "openspec validate retain-skwir-search-results --strict"
         ]
       },
       "integration": "openspec/changes/migrate-skwir-to-fork/design.md",
