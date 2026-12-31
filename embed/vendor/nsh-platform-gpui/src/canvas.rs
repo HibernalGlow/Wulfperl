@@ -1946,7 +1946,6 @@ impl<'a> Replay<'a> {
             background_color: None,
             underline: None,
             strikethrough: None,
-            position: Default::default(),
         };
         let line = self.text.layout_line(text, px(size), &[run], None);
         let width = f32::from(line.width) as f64;

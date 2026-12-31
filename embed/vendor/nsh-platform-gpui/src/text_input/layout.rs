@@ -274,7 +274,6 @@ fn shape_paragraph(shaper: &WindowTextSystem, text: &str, style: &Style) -> Para
         background_color: None,
         underline: None,
         strikethrough: None,
-        position: Default::default(),
     };
     let line = shaper.layout_line(text, px(style.size), &[run], None);
     // Character index and UTF-16 offset of every byte that starts one.

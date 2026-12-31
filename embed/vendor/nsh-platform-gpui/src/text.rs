@@ -556,13 +556,11 @@ impl GpuiTextEngine {
         };
         // GPUI takes tags of letters and digits; nsh also accepts `_`, which
         // no registered OpenType feature uses, so such a tag is left out.
-        let features: Vec<(String, u32)> = style
+        let features: Vec<(gpui::FontFeatureTag, u32)> = style
             .font_feature_settings
             .effective(style.font_variant)
             .filter_map(|(tag, value)| {
-                tag.iter()
-                    .all(|b| b.is_ascii_alphanumeric())
-                    .then(|| (String::from_utf8_lossy(&tag).into_owned(), value))
+                gpui::FontFeatureTag::new(tag).map(|tag| (tag, value))
             })
             .collect();
         let font = Font {
@@ -570,7 +568,7 @@ impl GpuiTextEngine {
             features: if features.is_empty() {
                 FontFeatures::default()
             } else {
-                FontFeatures(Arc::new(features))
+                FontFeatures::new(features)
             },
             fallbacks,
             weight: FontWeight(f32::from(style.font_weight)),
@@ -641,7 +639,6 @@ impl GpuiTextEngine {
                     background_color: None,
                     underline: None,
                     strikethrough: None,
-                    position: Default::default(),
                 }],
             );
             let glyphs: Vec<PGlyph> = layout
@@ -680,7 +677,6 @@ impl GpuiTextEngine {
                 background_color: None,
                 underline: None,
                 strikethrough: None,
-                position: Default::default(),
             }],
         );
         let glyphs = layout
@@ -1233,7 +1229,6 @@ impl Builder<'_> {
                 background_color: None,
                 underline: None,
                 strikethrough: None,
-                position: Default::default(),
             })
             .collect();
         let layout = self.engine.shape(text, size, &runs);
@@ -2718,10 +2713,12 @@ pub(crate) fn draw(cx: &mut DrawCx<'_>, state: &ViewState) {
     };
     // An animated color, or a transition of the text's color, over the
     // runs' own.
-    let animated = state
-        .anim
-        .color
-        .or_else(|| state.live.as_ref()?.text_color());
+    let animated = clip_fill(state).or_else(|| {
+        state
+            .anim
+            .color
+            .or_else(|| state.live.as_ref()?.text_color())
+    });
     let mut glyphs = Vec::with_capacity(layout.glyphs.len());
     for g in layout.shown_glyphs(text) {
         let color = if g.emoji {
@@ -2737,6 +2734,21 @@ pub(crate) fn draw(cx: &mut DrawCx<'_>, state: &ViewState) {
     }
     paint_glyphs(cx, glyphs);
     decorate(cx, text, layout, ox, oy, animated);
+}
+
+/// The color of text whose background is clipped to it
+/// (`backgroundClip: "text"`). GPUI cannot fill glyphs with a gradient, so
+/// the text takes the first visible stop of the top gradient, else the
+/// background color; `None` when the flag is off or nothing is visible.
+fn clip_fill(state: &ViewState) -> Option<Color> {
+    let e = state.style.effects.as_deref()?;
+    if !e.background_clip_text {
+        return None;
+    }
+    e.background_images
+        .first()
+        .and_then(|g| g.stops.iter().map(|s| s.color).find(|c| c.0 & 0xff != 0))
+        .or_else(|| Some(state.background()).filter(|c| !c.is_transparent()))
 }
 
 /// Draws the underlines and strikethroughs of `layout` at `(ox, oy)`, in
@@ -3297,6 +3309,10 @@ pub(crate) fn key(surface: &Rc<crate::surface::Surface>, event: &crate::input::K
     }) else {
         return false;
     };
+    // A dialog over the selection has keys of its own.
+    if !crate::navigation::in_focus_scope(surface, &view) {
+        return false;
+    }
     let m = event.modifiers;
     let command = if cfg!(target_os = "macos") {
         m.meta && !m.ctrl

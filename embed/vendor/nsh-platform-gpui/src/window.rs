@@ -1642,9 +1642,9 @@ fn open_gpui(surface: &Rc<Surface>, w: &Rc<AppWindow>, open: &OpenWindow, cx: &m
     };
     let s = Rc::downgrade(surface);
     let window = w.clone();
-    let opening = gpui::Task::ready(cx.open_window(options, move |gw, cx| {
+    let opening = cx.open_window(options, move |gw, cx| {
         cx.new(|cx| WindowView::new(s, window, gw, cx))
-    }));
+    });
     // GPUI opens the window on a later turn: until then the window's
     // requests queue (`own_request`), and its attributes are read as it
     // opens.
@@ -2234,14 +2234,6 @@ struct WindowElement {
     window: Rc<AppWindow>,
     focus: FocusHandle,
     view: gpui::WeakEntity<WindowView>,
-}
-
-impl IntoElement for WindowElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
 }
 
 impl Element for WindowElement {
