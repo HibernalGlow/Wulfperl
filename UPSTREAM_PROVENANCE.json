@@ -61,7 +61,7 @@
       "repository": "https://github.com/skwir-org/skwir.git",
       "fork_repository": "https://github.com/HibernalGlow/skwir.git",
       "fork_branch": "venire",
-      "submodule_commit": "dec2d6be5d70a55ede613e9c2375136e3a816348",
+      "submodule_commit": "173e2e7edd688cf36ee13ec20efc570d472e46c2",
       "baseline_tag": "v0.11.0",
       "baseline_commit": "0f583302df16a67231094550856cc2bf7b02665f",
       "source_path": ".",
@@ -76,7 +76,7 @@
         "cargo test --locked --manifest-path vendor/skwir/Cargo.toml -p skwir-plugin-open-with --lib -- from_search",
         "cargo test --locked --manifest-path vendor/skwir/Cargo.toml -p skwir-ui -p skwir-macos-view -p skwir-plugin-thumbnails --lib -- title_bar rossi_plugin folder_covers"
       ],
-      "fork_tree": "7184698d8f581f680e46cd11b76480c541057201",
+      "fork_tree": "6e607f858330f583c21f1a02844450a5d1077e1d",
       "migration_map": "openspec/changes/migrate-skwir-to-fork/migration.md",
       "tag_menu_new_search": {
         "change": "openspec/changes/add-skwir-tag-menu-new-search/design.md",
@@ -362,6 +362,50 @@
           "cargo check --locked -p skwir-ui -p skwir-plugin-query",
           "cargo test --locked -p skwir-ui views::list::tests --lib",
           "openspec validate retain-skwir-search-results --strict"
+        ]
+      },
+      "search_memory": {
+        "change": "openspec/changes/reduce-skwir-search-memory/design.md",
+        "status": "local_worktree",
+        "results": "Locked cargo check passed for skwir, skwir-ui, query, search-pool, tags, favorites and skwir-macos-view; words catalog check passed; OpenSpec change validated. Isolated-desktop VRAM measurement remains pending.",
+        "symbols": {
+          "crates/plugins/tags/src/attrs/shared.rs": [
+            "Names::get",
+            "Names::at"
+          ],
+          "crates/plugins/query/src/provider/retention.rs": [
+            "Results::project",
+            "Host"
+          ],
+          "crates/plugins/search-pool/src/store/summary.rs": [
+            "PoolStore::listed_matches",
+            "PoolStore::first_match"
+          ],
+          "crates/ui/src/embed/visibility.rs": [
+            "set_panes_visible",
+            "EmbeddedHandle::set_suspended"
+          ],
+          "crates/venire-view/src/lib.rs": [
+            "setSuspended"
+          ]
+        },
+        "verification": [
+          "cargo check --locked --manifest-path vendor/skwir/Cargo.toml -p skwir -p skwir-ui -p skwir-plugin-query -p skwir-plugin-search-pool -p skwir-plugin-tags -p skwir-plugin-favorites -p skwir-macos-view",
+          "python3 vendor/skwir/tools/words/extract.py --check",
+          "openspec validate reduce-skwir-search-memory --strict"
+        ]
+      },
+      "gpu_fast": {
+        "fork_commit": "173e2e7edd688cf36ee13ec20efc570d472e46c2",
+        "crates": [
+          "gpui-fast 0.1.25",
+          "gpui-fast-platform 0.1.25",
+          "vendor/gpui-fast/apple",
+          "vendor/gpui-fast/macos"
+        ],
+        "notes": "Standalone and embedded GPUI renderers share the gpui-fast Metal backend.",
+        "verification": [
+          "cargo check --locked --manifest-path vendor/skwir/Cargo.toml -p skwir -p skwir-macos-view"
         ]
       },
       "integration": "openspec/changes/migrate-skwir-to-fork/design.md",
