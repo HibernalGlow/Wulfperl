@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/HibernalGlow/Wulfperl/compare/v0.4.0...v0.5.0) (2027-01-02)
+
+
+### Features
+
+* **skwir:** bump nsh-platform-gpui 0.12.0 & skwir 149405c ([28f444d](https://github.com/HibernalGlow/Wulfperl/commit/28f444d37fadfccbc4e149c0cbe4779877738441))
+* **skwir:** bump submodule to 149405c with folds, reading progress, and panel fixes ([a89efce](https://github.com/HibernalGlow/Wulfperl/commit/a89efce63142a05fe73931afe20759c7052b6c7f))
+
+
+### Bug Fixes
+
+* **skwir-nsh-host:** await async open_window in main and smoke test ([57b8d90](https://github.com/HibernalGlow/Wulfperl/commit/57b8d90a711ca414a47d753823eb8fed9e31f316))
+
 ## [0.4.0](https://github.com/HibernalGlow/Wulfperl/compare/v0.3.0...v0.4.0) (2027-01-01)
 
 
