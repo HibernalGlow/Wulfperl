@@ -61,7 +61,7 @@
       "repository": "https://github.com/skwir-org/skwir.git",
       "fork_repository": "https://github.com/HibernalGlow/skwir.git",
       "fork_branch": "venire",
-      "submodule_commit": "173e2e7edd688cf36ee13ec20efc570d472e46c2",
+      "submodule_commit": "4e4b7366c9febb0680374744ee7eaea162b63c52",
       "baseline_tag": "v0.11.0",
       "baseline_commit": "0f583302df16a67231094550856cc2bf7b02665f",
       "source_path": ".",
@@ -76,7 +76,7 @@
         "cargo test --locked --manifest-path vendor/skwir/Cargo.toml -p skwir-plugin-open-with --lib -- from_search",
         "cargo test --locked --manifest-path vendor/skwir/Cargo.toml -p skwir-ui -p skwir-macos-view -p skwir-plugin-thumbnails --lib -- title_bar rossi_plugin folder_covers"
       ],
-      "fork_tree": "6e607f858330f583c21f1a02844450a5d1077e1d",
+      "fork_tree": "5efaf8e5be2291e930ce57b82c8c5cc15423aa46",
       "migration_map": "openspec/changes/migrate-skwir-to-fork/migration.md",
       "tag_menu_new_search": {
         "change": "openspec/changes/add-skwir-tag-menu-new-search/design.md",
@@ -417,7 +417,8 @@
         "destination": "crates/ptilo-dictionary",
         "license": "GPL-3.0-or-later",
         "refresh": "Compare the complete src directory and LICENSE before publishing the fork."
-      }
+      },
+      "titlebar_double_click": "openspec/changes/fix-skwir-titlebar-double-click/design.md"
     }
   ],
   "history_filter": {
