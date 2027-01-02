@@ -1067,31 +1067,35 @@ fn main() -> Result<()> {
                 };
                 let app_for_win = Arc::clone(&skwir_app);
                 let cli_for_win = cli.clone();
-                let win = cx
-                    .open_window(options, move |window, cx| {
-                        cx.new(|cx| CoWindowHost::new(app_for_win, &cli_for_win, window, cx))
-                    })
-                    .expect("open headless co-window");
-                win.update(cx, |host, window, cx| {
-                    let initial_loc = host
-                        .skwir
-                        .current_location(cx)
-                        .expect("skwir embedded location");
-                    let target = Location::from_path(std::env::temp_dir());
-                    host.skwir.navigate(target, window, cx);
-                    let after_loc = host
-                        .skwir
-                        .current_location(cx)
-                        .expect("skwir navigated location");
-                    println!(
-                        "smoke-headless OK: mode={:?} bundle={} initial={} navigated={}",
-                        host.mode, host.bundle_label, initial_loc, after_loc
-                    );
-                    host.skwir.detach(window, cx);
-                    verified_check.store(true, std::sync::atomic::Ordering::SeqCst);
+                let opening = cx.open_window(options, move |window, cx| {
+                    cx.new(|cx| CoWindowHost::new(app_for_win, &cli_for_win, window, cx))
+                });
+                cx.spawn(async move |cx| {
+                    let win = opening.await.expect("open headless co-window");
+                    cx.update(|cx| {
+                        win.update(cx, |host, window, cx| {
+                            let initial_loc = host
+                                .skwir
+                                .current_location(cx)
+                                .expect("skwir embedded location");
+                            let target = Location::from_path(std::env::temp_dir());
+                            host.skwir.navigate(target, window, cx);
+                            let after_loc = host
+                                .skwir
+                                .current_location(cx)
+                                .expect("skwir navigated location");
+                            println!(
+                                "smoke-headless OK: mode={:?} bundle={} initial={} navigated={}",
+                                host.mode, host.bundle_label, initial_loc, after_loc
+                            );
+                            host.skwir.detach(window, cx);
+                            verified_check.store(true, std::sync::atomic::Ordering::SeqCst);
+                        })
+                        .expect("update headless co-window");
+                        cx.quit();
+                    });
                 })
-                .expect("update headless co-window");
-                cx.quit();
+                .detach();
             });
         anyhow::ensure!(
             verified.load(std::sync::atomic::Ordering::SeqCst),
@@ -1109,12 +1113,16 @@ fn main() -> Result<()> {
         };
         let app_for_win = Arc::clone(&skwir_app);
         let cli_for_win = cli.clone();
-        if let Err(err) = cx.open_window(options, move |window, cx| {
+        let opening = cx.open_window(options, move |window, cx| {
             cx.new(|cx| CoWindowHost::new(app_for_win, &cli_for_win, window, cx))
-        }) {
-            tracing::error!("failed to open co-window host: {err:#}");
-            cx.quit();
-        }
+        });
+        cx.spawn(async move |cx| {
+            if let Err(err) = opening.await {
+                tracing::error!("failed to open co-window host: {err:#}");
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
     });
 
     Ok(())
